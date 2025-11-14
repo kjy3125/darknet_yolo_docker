@@ -1,8 +1,10 @@
-# Darknet + YOLOv3 실행 환경 만들기
+# =====================================================
+# Darknet + YOLOv3 자동 실행 환경 (URL 입력 지원)
+# =====================================================
 FROM ubuntu:20.04
 
 # ----------------------------
-# tzdata 입력창 방지 (자동 설정)
+# 환경 설정 (타임존, 비대화 모드)
 # ----------------------------
 ENV DEBIAN_FRONTEND=noninteractive
 ENV TZ=Asia/Seoul
@@ -20,7 +22,7 @@ RUN apt-get update && apt-get install -y \
 WORKDIR /app
 
 # ----------------------------
-# Darknet 소스 빌드
+# Darknet 설치
 # ----------------------------
 RUN git clone https://github.com/pjreddie/darknet . && make
 
@@ -30,9 +32,15 @@ RUN git clone https://github.com/pjreddie/darknet . && make
 RUN wget https://pjreddie.com/media/files/yolov3.weights
 
 # ----------------------------
-# 컨테이너 실행 시 YOLOv3 자동 실행
+# ENTRYPOINT 스크립트 통합
 # ----------------------------
-COPY run_yolo.sh /app/run_yolo.sh
-RUN chmod +x /app/run_yolo.sh
-
-ENTRYPOINT ["/app/run_yolo.sh"]
+ENTRYPOINT ["/bin/bash", "-c", "\
+URL=$1; \
+if [ -z \"$URL\" ]; then \
+  echo 'No image URL provided. Using default dog.jpg'; \
+  ./darknet detect cfg/yolov3.cfg yolov3.weights data/dog.jpg; \
+else \
+  echo 'Downloading image from: '$URL; \
+  wget -O input.jpg \"$URL\" >/dev/null 2>&1; \
+  ./darknet detect cfg/yolov3.cfg yolov3.weights input.jpg; \
+fi","--"]
